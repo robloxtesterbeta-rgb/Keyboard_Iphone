@@ -13,7 +13,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -25,12 +24,12 @@ class PremiumKeyboardService : InputMethodService() {
     private var isRuLayout = true
     private var isCaps = false
 
-    // Цвета для переливания (тёмно-синий, фиолетовый, розовый)
+    // ЯРКИЕ НЕОНОВЫЕ ЦВЕТА
     private val colors = intArrayOf(
-        Color.parseColor("#0A0A1A"),
-        Color.parseColor("#1A0B2E"),
-        Color.parseColor("#2B0F3B"),
-        Color.parseColor("#0A0A1A")
+        Color.parseColor("#00E5FF"), // Бирюзовый
+        Color.parseColor("#FF007F"), // Розовый
+        Color.parseColor("#8000FF"), // Фиолетовый
+        Color.parseColor("#00E5FF")  // Снова бирюзовый (для цикла)
     )
 
     override fun onCreateInputView(): View {
@@ -39,35 +38,36 @@ class PremiumKeyboardService : InputMethodService() {
         animatedBg = view.findViewById(R.id.animatedBg)
         lockedMsg = view.findViewById(R.id.lockedMsg)
 
+        // Принудительно ставим wrap_content, чтобы не растягивалась на весь экран
+        view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
         val prefs = getSharedPreferences("keyboard_prefs", Context.MODE_PRIVATE)
         val isActivated = prefs.getBoolean("is_activated", false)
 
         if (!isActivated) {
-            // Если ПИН не введен — показываем замок
             keysContainer.visibility = View.GONE
             lockedMsg.visibility = View.VISIBLE
         } else {
-            // Если активирована — запускаем красоту
             keysContainer.visibility = View.VISIBLE
             lockedMsg.visibility = View.GONE
             startGradientAnimation()
             buildKeyboard()
         }
-
         return view
     }
 
     private fun startGradientAnimation() {
         val animator = ValueAnimator.ofFloat(0f, 1f)
-        animator.duration = 5000
+        animator.duration = 4000
         animator.repeatCount = ValueAnimator.INFINITE
         animator.repeatMode = ValueAnimator.REVERSE
         animator.addUpdateListener { animation ->
             val fraction = animation.animatedFraction
-            val color = ArgbEvaluator().evaluate(fraction, colors[0], colors[1]) as Int
+            // Плавно переливаем между бирюзовым и фиолетовым
+            val color = ArgbEvaluator().evaluate(fraction, colors[0], colors[2]) as Int
             val drawable = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(color, colors[2])
+                intArrayOf(color, colors[1])
             )
             animatedBg.background = drawable
         }
@@ -84,9 +84,9 @@ class PremiumKeyboardService : InputMethodService() {
             
             // Стеклянный эффект
             val bg = GradientDrawable().apply {
-                setColor(Color.parseColor("#33FFFFFF"))
-                cornerRadius = 24f
-                setStroke(2, Color.parseColor("#44FFFFFF"))
+                setColor(Color.parseColor("#44FFFFFF")) // Полупрозрачный белый
+                cornerRadius = 50f // Овальные кнопки
+                setStroke(2, Color.parseColor("#66FFFFFF"))
             }
             background = bg
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -95,12 +95,16 @@ class PremiumKeyboardService : InputMethodService() {
         }
         
         key.setOnClickListener {
-            vibrate()
-            onPress()
+            try {
+                vibrate()
+                onPress()
+            } catch (e: Exception) {
+                // Защита от вылета при нажатии
+            }
         }
         return key
     }
-    private fun buildKeyboard() {
+        private fun buildKeyboard() {
         keysContainer.removeAllViews()
 
         val ruRow1 = "йцукенгшщзхъ".toCharArray()
@@ -115,7 +119,6 @@ class PremiumKeyboardService : InputMethodService() {
         val r2 = if (isRuLayout) ruRow2 else enRow2
         val r3 = if (isRuLayout) ruRow3 else enRow3
 
-        // Ряд 1
         val row1Layout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         r1.forEach { char ->
             val c = if (isCaps) char.uppercaseChar() else char
@@ -125,7 +128,6 @@ class PremiumKeyboardService : InputMethodService() {
         }
         keysContainer.addView(row1Layout)
 
-        // Ряд 2
         val row2Layout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         r2.forEach { char ->
             val c = if (isCaps) char.uppercaseChar() else char
@@ -135,13 +137,11 @@ class PremiumKeyboardService : InputMethodService() {
         }
         keysContainer.addView(row2Layout)
 
-        // Ряд 3
         val row3Layout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         
-        // Кнопка Caps Lock (Стрелочка вверх)
         row3Layout.addView(createKey("⬆") {
             isCaps = !isCaps
-            buildKeyboard() // Перерисовываем клавиатуру
+            buildKeyboard()
         })
 
         r3.forEach { char ->
@@ -151,19 +151,12 @@ class PremiumKeyboardService : InputMethodService() {
             })
         }
 
-        // Кнопка Backspace (Стерка)
         row3Layout.addView(createKey("⌫") {
             val ic = currentInputConnection
-            val selected = ic?.getSelectedText(0)
-            if (selected.isNullOrEmpty()) {
-                ic?.deleteSurroundingText(1, 0)
-            } else {
-                ic?.commitText("", 1)
-            }
+            ic?.deleteSurroundingText(1, 0)
         })
         keysContainer.addView(row3Layout)
 
-        // Нижний ряд (Пробел, Enter, Смена языка)
         val bottomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
         val langBtn = createKey("RU/EN") {
@@ -175,7 +168,6 @@ class PremiumKeyboardService : InputMethodService() {
         val spaceBtn = createKey("ПРОБЕЛ") {
             currentInputConnection?.commitText(" ", 1)
         }
-        // Растягиваем пробел
         spaceBtn.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f).apply {
             setMargins(6, 6, 6, 6)
         }
@@ -184,7 +176,6 @@ class PremiumKeyboardService : InputMethodService() {
         val enterBtn = createKey("ENTER") {
             val ic = currentInputConnection
             if (ic != null) {
-                // ИСПРАВЛЕНО: Добавили ?: EditorInfo.IME_ACTION_NONE
                 val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
                 if (action != EditorInfo.IME_ACTION_NONE) {
                     ic.performEditorAction(action)
@@ -199,11 +190,18 @@ class PremiumKeyboardService : InputMethodService() {
     }
 
     private fun vibrate() {
-        val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            vibrator?.vibrate(20)
+        try {
+            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(20)
+                }
+            }
+        } catch (e: Exception) {
+            // Игнорируем ошибки вибрации, если телефон не поддерживает
         }
     }
 }
