@@ -2,6 +2,7 @@ package com.premium.keyboard
 
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -10,9 +11,11 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -24,12 +27,11 @@ class PremiumKeyboardService : InputMethodService() {
     private var isRuLayout = true
     private var isCaps = false
 
-    // ЯРКИЕ НЕОНОВЫЕ ЦВЕТА
     private val colors = intArrayOf(
-        Color.parseColor("#00E5FF"), // Бирюзовый
-        Color.parseColor("#FF007F"), // Розовый
-        Color.parseColor("#8000FF"), // Фиолетовый
-        Color.parseColor("#00E5FF")  // Снова бирюзовый (для цикла)
+        Color.parseColor("#1A0B2E"),
+        Color.parseColor("#2B0F3B"),
+        Color.parseColor("#0F0C29"),
+        Color.parseColor("#1A0B2E")
     )
 
     override fun onCreateInputView(): View {
@@ -38,11 +40,16 @@ class PremiumKeyboardService : InputMethodService() {
         animatedBg = view.findViewById(R.id.animatedBg)
         lockedMsg = view.findViewById(R.id.lockedMsg)
 
-        // Принудительно ставим wrap_content, чтобы не растягивалась на весь экран
-        view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-
         val prefs = getSharedPreferences("keyboard_prefs", Context.MODE_PRIVATE)
         val isActivated = prefs.getBoolean("is_activated", false)
+        val heightDp = prefs.getInt("keyboard_height", 300) // Читаем высоту (по умолчанию 300)
+        
+        // Конвертируем dp в пиксели и применяем к клавиатуре
+        val heightPx = (heightDp * resources.displayMetrics.density).toInt()
+        view.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            heightPx
+        )
 
         if (!isActivated) {
             keysContainer.visibility = View.GONE
@@ -56,18 +63,19 @@ class PremiumKeyboardService : InputMethodService() {
         return view
     }
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     private fun startGradientAnimation() {
         val animator = ValueAnimator.ofFloat(0f, 1f)
-        animator.duration = 4000
+        animator.duration = 6000
         animator.repeatCount = ValueAnimator.INFINITE
         animator.repeatMode = ValueAnimator.REVERSE
         animator.addUpdateListener { animation ->
             val fraction = animation.animatedFraction
-            // Плавно переливаем между бирюзовым и фиолетовым
-            val color = ArgbEvaluator().evaluate(fraction, colors[0], colors[2]) as Int
+            val color = ArgbEvaluator().evaluate(fraction, colors[0], colors[1]) as Int
             val drawable = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(color, colors[1])
+                intArrayOf(color, colors[2])
             )
             animatedBg.background = drawable
         }
@@ -80,26 +88,43 @@ class PremiumKeyboardService : InputMethodService() {
             setTextColor(Color.WHITE)
             textSize = if (text.length > 1) 14f else 20f
             gravity = android.view.Gravity.CENTER
-            setPadding(0, 30, 0, 30)
             
-            // Стеклянный эффект
             val bg = GradientDrawable().apply {
-                setColor(Color.parseColor("#44FFFFFF")) // Полупрозрачный белый
-                cornerRadius = 50f // Овальные кнопки
+                setColor(Color.parseColor("#44FFFFFF")) 
+                cornerRadius = 50f 
                 setStroke(2, Color.parseColor("#66FFFFFF"))
             }
             background = bg
+            // Немного уменьшили отступы и сделали wrap_content для высоты
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(6, 6, 6, 6)
+                setMargins(4, 4, 4, 4)
             }
+            setPadding(0, 24, 0, 24) 
         }
         
-        key.setOnClickListener {
-            try {
-                vibrate()
-                onPress()
-            } catch (e: Exception) {
-                // Защита от вылета при нажатии
+        key.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate().scaleX(0.85f).scaleY(0.85f).setDuration(50).start()
+                    v.setBackgroundColor(Color.parseColor("#88FFFFFF"))
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(50).start()
+                    val bg = GradientDrawable().apply {
+                        setColor(Color.parseColor("#44FFFFFF"))
+                        cornerRadius = 50f
+                        setStroke(2, Color.parseColor("#66FFFFFF"))
+                    }
+                    v.background = bg
+                    
+                    if (event.action == MotionEvent.ACTION_UP) {
+                        vibrate()
+                        onPress()
+                    }
+                    true
+                }
+                else -> false
             }
         }
         return key
@@ -152,8 +177,7 @@ class PremiumKeyboardService : InputMethodService() {
         }
 
         row3Layout.addView(createKey("⌫") {
-            val ic = currentInputConnection
-            ic?.deleteSurroundingText(1, 0)
+            currentInputConnection?.deleteSurroundingText(1, 0)
         })
         keysContainer.addView(row3Layout)
 
@@ -165,11 +189,23 @@ class PremiumKeyboardService : InputMethodService() {
         }
         bottomRow.addView(langBtn)
 
+        val clipboardBtn = createKey("📋") {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = clipboard.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                val text = clip.getItemAt(0).text
+                if (!text.isNullOrEmpty()) {
+                    currentInputConnection?.commitText(text, 1)
+                }
+            }
+        }
+        bottomRow.addView(clipboardBtn)
+
         val spaceBtn = createKey("ПРОБЕЛ") {
             currentInputConnection?.commitText(" ", 1)
         }
-        spaceBtn.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3f).apply {
-            setMargins(6, 6, 6, 6)
+        spaceBtn.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f).apply {
+            setMargins(4, 4, 4, 4)
         }
         bottomRow.addView(spaceBtn)
 
@@ -194,14 +230,12 @@ class PremiumKeyboardService : InputMethodService() {
             val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             if (vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE))
+                    vibrator.vibrate(VibrationEffect.createOneShot(15, VibrationEffect.DEFAULT_AMPLITUDE))
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(20)
+                    vibrator.vibrate(15)
                 }
             }
-        } catch (e: Exception) {
-            // Игнорируем ошибки вибрации, если телефон не поддерживает
-        }
+        } catch (e: Exception) { }
     }
 }
