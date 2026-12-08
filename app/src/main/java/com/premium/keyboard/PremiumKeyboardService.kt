@@ -25,7 +25,7 @@ class PremiumKeyboardService : InputMethodService() {
     private var isRuLayout = true
     private var isCaps = false
 
-    // Цвета для переливания
+    // Цвета для переливания (тёмно-синий, фиолетовый, розовый)
     private val colors = intArrayOf(
         Color.parseColor("#0A0A1A"),
         Color.parseColor("#1A0B2E"),
@@ -100,7 +100,7 @@ class PremiumKeyboardService : InputMethodService() {
         }
         return key
     }
-        private fun buildKeyboard() {
+    private fun buildKeyboard() {
         keysContainer.removeAllViews()
 
         val ruRow1 = "йцукенгшщзхъ".toCharArray()
@@ -184,7 +184,8 @@ class PremiumKeyboardService : InputMethodService() {
         val enterBtn = createKey("ENTER") {
             val ic = currentInputConnection
             if (ic != null) {
-                val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
+                // ИСПРАВЛЕНО: Добавили ?: EditorInfo.IME_ACTION_NONE
+                val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
                 if (action != EditorInfo.IME_ACTION_NONE) {
                     ic.performEditorAction(action)
                 } else {
