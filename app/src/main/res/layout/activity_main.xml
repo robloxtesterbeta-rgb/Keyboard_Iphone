@@ -17,12 +17,13 @@
         android:layout_marginBottom="8dp"/>
 
     <TextView
+        android:id="@+id/statusText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Введите секретный код для активации"
         android:textColor="@color/text_white"
         android:textSize="14sp"
-        android:layout_marginBottom="32dp"/>
+        android:layout_marginBottom="24dp"/>
 
     <EditText
         android:id="@+id/pinEditText"
@@ -34,7 +35,7 @@
         android:backgroundTint="@color/neon_pink"
         android:inputType="text"
         android:padding="16dp"
-        android:layout_marginBottom="24dp"/>
+        android:layout_marginBottom="16dp"/>
 
     <Button
         android:id="@+id/activateBtn"
@@ -43,6 +44,27 @@
         android:text="АКТИВИРОВАТЬ"
         android:textColor="#FF000000"
         android:textStyle="bold"
-        android:backgroundTint="@color/neon_cyan"/>
+        android:backgroundTint="@color/neon_cyan"
+        android:layout_marginBottom="32dp"/>
+
+    <!-- НАСТРОЙКА ВЫСОТЫ -->
+    <TextView
+        android:id="@+id/heightLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Высота клавиатуры: 300dp"
+        android:textColor="@color/text_white"
+        android:textSize="16sp"
+        android:layout_marginBottom="8dp"/>
+
+    <SeekBar
+        android:id="@+id/heightSeekBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:min="200"
+        android:max="500"
+        android:progress="300"
+        android:progressTint="@color/neon_cyan"
+        android:thumbTint="@color/neon_pink"/>
 
 </LinearLayout>
