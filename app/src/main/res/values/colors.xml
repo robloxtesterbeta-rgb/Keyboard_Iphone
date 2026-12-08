@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dark_bg">#FF0A0A1A</color>
+    <color name="glass_key">#33FFFFFF</color> <!-- Полупрозрачные белые кнопки -->
+    <color name="glass_key_pressed">#66FFFFFF</color> <!-- Кнопка при нажатии -->
+    <color name="neon_cyan">#FF00E5FF</color>
+    <color name="neon_pink">#FFFF007F</color>
+    <color name="text_white">#FFFFFFFF</color>
+</resources>
