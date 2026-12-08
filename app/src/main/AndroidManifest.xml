@@ -6,7 +6,7 @@
         android:icon="@android:drawable/ic_menu_manage"
         android:label="Premium Keyboard"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Material.NoActionBar">
+        android:theme="@android:style/Theme.Material.NoActionBar">
 
         <!-- Главный экран (Ввод ПИН-кода) -->
         <activity
@@ -27,7 +27,7 @@
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
             </intent-filter>
-            <!-- Ссылка на визитку, которую мы создали ранее -->
+            <!-- Ссылка на визитку клавиатуры -->
             <meta-data
                 android:name="android.view.im"
                 android:resource="@xml/method" />
